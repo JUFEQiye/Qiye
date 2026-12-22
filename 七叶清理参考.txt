@@ -1,0 +1,176 @@
+═══════════════════════════════════════════════
+  七叶清理 参考对照表
+  说明：本脚本每个删除动作，都参考了 Android 系统
+        默认行为的“可重建性”或“反作弊文件特征”
+        改代码时照此表比对即可。
+        请认准官方频道@QiyeYS@QiyeYS@QiyeYS
+═══════════════════════════════════════════════
+
+【一、应用数据（通用路径，所有游戏适用）】
+
+参考路径：
+  /data/data/<包名>/
+  /data/user_de/0/<包名>/
+  /sdcard/Android/data/<包名>/
+  /sdcard/Android/media/<包名>/
+  /data/misc/profiles/cur/0/<包名>/
+  /data/misc/profiles/ref/<包名>/
+
+删除范围：
+  shared_prefs/      ← 设备 ID / guid / OAID / 票据
+  app_webview*/      ← H5 会话 / Cookie / 人脸残留
+  cache / code_cache ← 缓存（可重建）
+  databases/webview* ← WebView 数据库
+  files/*.dmp        ← 崩溃转储（含进程名）
+  files/*.trace      ← 内存 trace
+  files/*.hprof      ← 堆转储
+  app_anogs / app_ace / app_acsdk  ← ACE 反作弊目录
+  files/ace / files/anogs / files/acsdk
+  files/beacon / files/bugly / files/crash / files/log
+  files/tencent / files/msdk / files/wtlogin / files/mta / files/apollo
+
+不删：
+  lib/       ← 原生库，删了游戏打不开
+  files/资源包 ← 删了要重新下载几十 GB
+  databases/*.db（非 webview）← 账号数据
+
+参考依据：
+  - shared_prefs 可重建（系统默认行为）
+  - cache/code_cache 系统会自动重建
+  - ACE 反作弊目录名固定（腾讯 ACE 官方命名）
+  - crash/dmp/trace/hprof 系统不会自动写入游戏数据
+
+【二、系统级痕迹（强标）】
+
+参考路径：
+  /data/local/tmp/               ← 反作弊临时落地区
+  /data/system/dropbox/          ← 崩溃日志（含模块列表）
+  /data/tombstones/              ← native 崩溃
+  /data/anr/                     ← ANR 记录
+  /data/system/usagestats/       ← 使用统计
+  /data/system_ce/0/usagestats/  ← 同上（加密区）
+  /data/system/batterystats.bin  ← 电池统计（设备指纹旁证）
+  /data/system_ce/0/recent_images   ← 最近任务缩略图
+  /data/system_ce/0/recent_tasks
+
+安全依据：
+  - dropbox/tombstones/anr 系统会重建空目录
+  - usagestats 系统统计会自动重建
+  - batterystats.bin 删除后系统下次启动自动生成
+  - recent_images/recent_tasks 系统自动重建
+  - 以上目录系统均不会因清空导致 bootloop
+
+【三、系统标识（安全改写，不删文件）】
+
+参考文件：
+  /data/system/users/0/settings_ssaid.xml
+  /data/system/users/0/settings_secure.xml
+
+改写方式：
+  SSAID 表：只改 <setting ... value="xxx" /> 里的 value
+           保留包名、defaultValue、属主、权限、SELinux 上下文
+  安全校验：
+    新文件行数 ≥ 原文件 90%
+    新文件大小 ≥ 原文件 50%
+    必须含 <settings 根节点
+    任一不满足 → 放弃写入，保留原文件
+
+参考依据：
+  - SSAID 表是 Android 8+ 用于按包分配 android_id
+  - 只改 value 不动结构，系统不会拒绝加载
+  - 系统在下次启动会重新读取该文件
+
+【四、广告标识（GAID / OAID）】
+
+参考路径：
+  /data/data/com.google.android.gms/shared_prefs/adid*.xml
+  /data/data/com.google.android.gms/shared_prefs/*advertising*.xml
+  /data/data/com.miui.systemAdSolution/shared_prefs/
+  /data/data/com.miui.msa.global/shared_prefs/
+  /data/data/com.heytap.openid/shared_prefs/
+  /data/data/com.vivo.abe/shared_prefs/
+  /data/data/com.huawei.hwid/shared_prefs/
+  /data/data/com.hihonor.id/shared_prefs/
+  /data/data/com.oplus.stdid/shared_prefs/
+
+删除范围：整目录内容清空，保留目录本身（属主/权限不变）
+
+参考依据：
+  - GAID/OAID 各厂商服务启动时会重新生成
+  - 清空 shared_prefs 不影响系统启动
+  - 首次启动会重新弹隐私协议（正常现象）
+
+【五、绝对不能删的路径（qy_is_protected 黑名单）】
+
+系统顶层：
+  /  /data  /data/data  /data/user  /data/user/0  /data/media
+  /data/app  /data/local  /data/adb  /data/dalvik-cache
+
+系统分区：
+  /system  /system/*  /vendor  /vendor/*  /product  /product/*
+  /system_ext  /system_ext/*  /boot  /boot/*
+
+关键分区：
+  /cache  /cache/*  /efs  /efs/*  /persist  /persist/*
+  /firmware  /firmware/*  /modem  /modem/*
+
+系统核心 xml（删了就 bootloop）：
+  /data/system/packages.xml
+  /data/system/packages.list
+  /data/system/packages-backup.xml
+  /data/system/package-usage.list
+  /data/system/users/*/settings_secure.xml
+  /data/system/users/*/settings_system.xml
+  /data/system/users/*/settings_global.xml
+  /data/system/users/*/settings_ssaid.xml  （只走专门改写逻辑）
+  /data/system/device_policies.xml
+  /data/system/appops.xml
+  /data/system/entropy.bin
+  /data/system/accounts.db
+  /data/system/users.db
+
+存储挂载点：
+  /sdcard  /storage  /storage/*
+
+【六、深度改机（reset_props）参考】
+
+改动项：
+  ro.serialno
+  ro.boot.serialno
+  ro.boot.serialno2
+
+方式：resetprop -n（运行时临时改）
+风险：
+  - 极少数机型 system_server 校验 serialno 失败 → 卡开机
+  - 重启后属性自动恢复（不会持续）
+处理：
+  - 已加二次确认
+  - 卡开机 → 长按电源键 10 秒强制重启 → 属性复原
+
+不建议改：
+  ro.boot.verifiedbootstate  ← 改后触发 dm-verity，必变砖
+  ro.boot.flash.locked       ← 同上
+  ro.boot.veritymode         ← 同上
+  ro.debuggable              ← 改后安全策略异常
+  ro.secure                  ← 改后 adb 行为异常
+
+【七、对比/快照参考】
+
+清理前快照采集：
+  android_id（settings get secure android_id）
+  serialno（getprop ro.serialno）
+  SSAID 表项（grep package="com.tencent" 提取）
+  关键目录体积（du -sk）
+  命中标记数/体积（.hits 文件）
+
+清理后重新采集，生成：
+  「旧值 → 新值」对比表
+  命中标记减少量
+  目录体积变化
+
+参考依据：
+  - settings get secure 走系统服务查询，结果与游戏读到的同源
+  - du -sk 只统计体积，不动文件
+  - grep 只读不写
+
+═══════════════════════════════════════════════
